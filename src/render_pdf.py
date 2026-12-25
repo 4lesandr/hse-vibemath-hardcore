@@ -175,8 +175,7 @@ def build_html() -> str:
   <h1>Строгие границы констант энтропии 2D и 3D моделей твёрдых ядер: верификация в Lean 4, zero-float сертификаты и анализ ошибок LLM</h1>
   <div class="author-name">Александр Сивошенко<sup>*</sup></div>
   <div class="author-affil">
-    <sup>*</sup>НИУ ВШЭ — Санкт-Петербург, Санкт-Петербург, Россия<br>
-    Курс «Математическая статистика» (П.1.3 <i>Vibemathing</i>), преподаватель: К.&thinsp;К.&nbsp;Семёнов
+    <sup>*</sup>НИУ ВШЭ — Санкт-Петербург, Санкт-Петербург, Россия
   </div>
   <div class="author-email">Email: Sivoshenko.bal@gmail.com</div>
 </header>
