@@ -234,7 +234,7 @@ Email: Sivoshenko.bal@gmail.com}}
 
 \textbf{Ограничения:} (1)~замкнутые формулы и алгебраичность $\kappa_2, \kappa_3$ остаются открытыми; (2)~в Lean~4 не формализовано существование предела (доказываются асимптотические неравенства $\forall N \ge N_0$); (3)~крупные 3D-сертификаты проверяются через скомпилированный код (\texttt{native\_decide} и C11~\texttt{u128}), а не ядром Lean.
 
-\textbf{Воспроизводимость:} все исходники (\texttt{lean/}, \texttt{src/}, \texttt{certificates\_3d/}, \texttt{log/raw/}, \texttt{errors.md}, \texttt{claims.csv}, \texttt{qa\_defense.md}) прилагаются в архиве работы. Синтез и zero-float проверка всех 2D и 14 3D-сертификатов + \texttt{NC1--NC16} запускаются командой \texttt{python src/reproduce.py --no-lean}; при установленном Lean~4.20+ полная проверка вместе с Lean запускается без флага \texttt{--no-lean} (или с \texttt{--lean /path/to/lean}).
+\textbf{Воспроизводимость:} все исходники (\texttt{lean/}, \texttt{src/}, \texttt{certificates\_3d/}, \texttt{log/raw/}, \texttt{errors.md}, \texttt{claims.csv}, \texttt{qa\_defense.md}) опубликованы в репозитории \url{https://github.com/4lesandr/hse-vibemath-hardcore}. Синтез и zero-float проверка всех 2D и 14 3D-сертификатов + \texttt{NC1--NC16} запускаются командой \texttt{python src/reproduce.py --no-lean}; при установленном Lean~4.20+ полная проверка вместе с Lean запускается без флага \texttt{--no-lean} (или с \texttt{--lean /path/to/lean}).
 
 \FloatBarrier
 \bibliographystyle{IEEEtran}
