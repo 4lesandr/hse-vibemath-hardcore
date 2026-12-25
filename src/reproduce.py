@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-command full reproduction & verification suite for П.1.3 Vibemathing:
+One-command full reproduction & verification suite:
   Phase 1: 2D Hard-Square Entropy Constant kappa_2 (Pure Lean 4 Kernel + Zero-Float Python int)
   Phase 2: 3D Hard-Core / 3D (0,1)-RLL World Record kappa_3 / C_3(1)
            (Two-Tier Lean 4 + Independent Zero-Float C11 u128 & Python int + NC12-NC16)
