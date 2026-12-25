@@ -1,0 +1,11 @@
+{
+  "kind": "periodic_lb_pair",
+  "m_low": 18,
+  "m_high": 20,
+  "kappa_lb_num": 1503047994828,
+  "kappa_lb_den": 1000000000000,
+  "cert_18_P_up": 106361056724811,
+  "cert_18_Q_up": 69385839785,
+  "cert_20_P_lo": 329011640669071,
+  "cert_20_Q_lo": 95006599114
+}

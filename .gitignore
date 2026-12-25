@@ -1,0 +1,19 @@
+# Build & compiled artifacts
+lean/build/
+__pycache__/
+*.pyc
+*.o
+*.so
+
+# Generated HTML mirror & local Overleaf archive
+preprint.html
+paper_overleaf.zip
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz
+*.toc

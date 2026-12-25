@@ -1,0 +1,10 @@
+bound_type,family,states,orbits,kappa_bound,verification_tier
+UB,Torus 2x2,7,3,1.506902227,lean4_pure_kernel
+UB,Torus 4x4,743,29,1.443542065,exact_cert_3d
+UB,Torus 4x6 (NZ2000 repro),18995,344,1.440810748,lean4_native_dp
+UB,Torus 4x8,500871,4870,1.440119159,lean4_native_dp
+UB,Torus 6x6 (WORLD RECORD),2406862,9702,1.438414263,lean4_native_dp
+LB,"Slab(1,3)+Cyl 1x4 (Pure Kernel)",75,32,1.429193000,lean4_pure_kernel
+LB,"Slab(3,5)+Cyl 3x6",58583,7882,1.435584710,exact_cert_3d
+LB,"Slab(3,5)+Cyl 3x8 (R11 refuted)",86551,8882,1.436315155,exact_cert_3d
+LB,"Slab(3,5)+Cyl 3x10 (LEAN RECORD)",455131,18475,1.436488798,lean4_native_dp

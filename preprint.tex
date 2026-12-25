@@ -1,0 +1,243 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian,english]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand\IEEEkeywordsname{Ключевые слова}
+
+\begin{document}
+\selectlanguage{russian}
+
+\title{Строгие границы констант энтропии 2D и 3D моделей твёрдых ядер: верификация в Lean~4, zero-float сертификаты и анализ ошибок LLM}
+
+\author{
+\IEEEauthorblockN{Александр Сивошенко\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}НИУ ВШЭ --- Санкт-Петербург, Санкт-Петербург, Россия\\
+Курс <<Математическая статистика>> (П.1.3 \emph{Vibemathing}), преподаватель: К.\,К.~Семёнов\\
+Email: Sivoshenko.bal@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Константы энтропии моделей твёрдых ядер на решётках $\mathbb{Z}^2$ и $\mathbb{Z}^3$ --- $\kappa_2 = \lim_{N\to\infty} F(N,N)^{1/N^2}$ и $\kappa_3 = \lim_{N\to\infty} G(N,N,N)^{1/N^3}$ (или пропускная способность 3D $(0,1)$-RLL канала $C_3(1) = \log_2 \kappa_3$) --- задают удельные нормирующие константы гиббсовских марковских случайных полей независимых множеств при активности $z = 1$. Замкнутые формулы и алгебраичность $\kappa_2, \kappa_3$ остаются открытыми. Мы формулируем всю теорию в натуральных числах $\mathbb{N}$ без вещественного анализа и получаем два результата. В 2D впервые построена сквозная формализация двусторонних асимптотических оценок на $\kappa_2$ в чистом ядре Lean~4.20.0 (без Mathlib, \texttt{sorry} и \texttt{native\_decide}): $1{,}50304808247377 \le F(N,N)^{1/N^2} \le 1{,}503048147378$ для всех $N \ge N_0$ (7 точных цифр; zero-float Python~\texttt{int} сужает ширину до $4{,}84\cdot 10^{-10}$). В 3D мы улучшаем с обеих сторон опубликованные строгие границы Nagy и Zeger (2000: $0{,}52250174 \le C_3(1) \le 0{,}52688085$, ширина $4{,}38\cdot 10^{-3}$): общие 3D-теоремы, корректность битового DP и базовая оценка $0{,}5152 \le C_3(1) \le 0{,}5916$ доказаны в чистом ядре Lean~4, а миллионные сертификаты (\texttt{Torus 6$\times$6} и гибридный слой) дают $197/377 \approx 0{,}522546 \le C_3(1) \le 932/1777 \approx 0{,}524479$ (ширина $1{,}933\cdot 10^{-3}$, в $2{,}27\times$ уже; через \texttt{native\_decide} и независимый zero-float верификатор C11~\texttt{u128}) и $0{,}522633 \le C_3(1) \le 0{,}524479$ (в $2{,}37\times$ уже в C11~\texttt{u128}). Отдельно разобраны 16 ошибок LLM (\texttt{E1--E16}) из 14-раундового протокола \emph{Vibemathing} и 16 негативных контролей (\texttt{NC1--NC16}).
+\end{abstract}
+
+\begin{IEEEkeywords}
+модель твёрдых ядер, 3D $(0,1)$-RLL, константа энтропии, трансфер-матрица, Lean~4, Vibemathing
+\end{IEEEkeywords}
+
+\section{Введение}
+
+Решёточная модель твёрдых ядер (hard-core model) при активности $z = 1$ задаёт равномерное распределение на независимых множествах вершин решётки $P_N^{\square d}$ --- конфигурациях $\{0,1\}$ без двух смежных единиц. В статистике это простейшее гиббсовское марковское случайное поле (MRF) с жёстким парным отталкиванием, где $\ln \kappa_d$ --- удельная логарифмическая статсумма (нормирующая константа правдоподобия на узел). В теории информации величина $C_d(1) = \log_2 \kappa_d$ совпадает с пропускной способностью $d$-мерного $(0,1)$-RLL канала хранения данных~\cite{nagy2000capacity}.
+
+Замкнутые выражения и алгебраичность $\kappa_2, \kappa_3$ не известны~\cite{svoray2026algebraicity}. При этом для $\kappa_2$ ранее существовали точные численные оценки~\cite{calkin1998number,liang2025independent}, но не было сквозной формальной верификации в Lean~4. Для трёхмерной ёмкости $C_3(1)$ опубликованные строгие границы Nagy и Zeger~\cite{nagy2000capacity} (2000) оставались самыми узкими на протяжении 26 лет: в $\mathbb{Z}^3$ точка $z = 1$ близка к критической точке фазового перехода ($z_c(\mathbb{Z}^3) \approx 1{,}056$ против $z_c(\mathbb{Z}^2) \approx 3{,}796$), что резко усиливает конечномерные эффекты.
+
+Основные результаты работы:
+\begin{itemize}
+  \item \textbf{2D в чистом ядре Lean~4:} полностью автономная формализация (без Mathlib, \texttt{sorry} и \texttt{native\_decide}) двусторонних оценок на $\kappa_2$ с 7 точными цифрами и zero-float расчёт на Python~\texttt{int} до ширины $4{,}84\cdot 10^{-10}$.
+  \item \textbf{Улучшение строгих 3D-границ с обеих сторон:} за счёт гибридной слоевой нижней оценки, побитового DP и симметрийного сжатия тора $C_6\square C_6$ ($2\,406\,862 \to 9\,702$ орбит) интервал Nagy--Zeger~\cite{nagy2000capacity} сужен в $2{,}27\times$ в пакете Lean~4 (Tier~2) и в $2{,}37\times$ в независимом zero-float верификаторе C11~\texttt{u128}.
+  \item \textbf{Прозрачная граница доверия:} чётко разделены доказательства в чистом ядре Lean~4 (Tier~1) и вычисления миллионных сертификатов через скомпилированный код \texttt{native\_decide} / C11~\texttt{u128} (Tier~2).
+  \item \textbf{Анализ 14 раундов LLM:} задокументированы 16 конкретных ошибок LLM (\texttt{E1--E16}) с минимальными контрпримерами; разбор ошибки \textbf{E4} подсказал гибридную схему, ключевую для 3D.
+\end{itemize}
+
+\section{Постановка задачи и обзор литературы}
+
+\textbf{Определение 1:} Обозначим через $F(m, n) := |\mathcal{I}(P_m \square P_n)|$ и $G(a, b, c) := |\mathcal{I}(P_a \square P_b \square P_c)|$ числа независимых множеств на 2D- и 3D-решётках~\cite{oeisA006506,oeisA292702}. Для $m \ge 2$ положим $C_2 := K_2$ и введём цилиндрические и тороидальные статсуммы $Z^{\mathrm{cyl}}(m, n) := |\mathcal{I}(C_m \square P_n)|$, $G^{\mathrm{cyl}_2}(a, b, c) := |\mathcal{I}(P_a \square C_b \square P_c)|$ и $G^{\mathrm{tor}_{12}}(a, b, c) := |\mathcal{I}(C_a \square C_b \square P_c)|$. Определим пределы (их существование следует из субаддитивности~\cite{friedland2005theory}):
+\begin{equation}
+  \begin{aligned}
+    \kappa_2 &:= \lim_{N \to \infty} F(N, N)^{1/N^2}, \\
+    \kappa_3 &:= \lim_{N \to \infty} G(N, N, N)^{1/N^3}, \quad C_3(1) := \log_2 \kappa_3.
+  \end{aligned}
+  \label{eq:kappas}
+\end{equation}
+
+\subsection{Известные результаты в 2D и 3D}
+
+В отличие от точно решённой модели жёстких шестиугольников~\cite{baxter1980hard,joyce1988hard}, для $\kappa_2$ и $\kappa_3$ точные формулы не известны~\cite{svoray2026algebraicity}.
+
+В \textbf{2D} классическая строгая граница Calkin--Wilf~\cite{calkin1998number} (1998) дала $\kappa_2 \in [1{,}503047782,\; 1{,}5035148]$ (см. также~\cite{engel1990fibonacci,friedland2005theory,pavlov2012approximating}); Baxter~\cite{baxter1999planar} получил 43 нестрогих знака методом CTM; наиболее точные строгие вычислительные границы (25 знаков, OEIS~A085850~\cite{oeisA085850}) получил Liang~\cite{liang2025independent}.
+
+В \textbf{3D} самые узкие опубликованные строгие границы принадлежат Nagy и Zeger~\cite{nagy2000capacity} (2000):
+\begin{equation}
+  0{,}522501741838 \le C_3(1) \le 0{,}526880847825
+  \label{eq:nz2000}
+\end{equation}
+($1{,}436443992 \le \kappa_3 \le 1{,}440810747$, ширина $\Delta C = 4{,}3791\cdot 10^{-3}$). Позднее Sabato и Molkaraie~\cite{sabato2012gbp} (2012) исследовали нестрогие эвристики GBP, а Liang~\cite{liang2025independent} (2025) привёл нестрогую численную экстраполяцию тензорных сетей $1{,}4365186 < \kappa_3 < 1{,}4366079$ ($0{,}522577 < C_3(1) < 0{,}522666$), которая хорошо согласуется с нашими строгими границами, но сама не является строгим доказательством.
+
+\section{Методы}
+
+\subsection{Элементарные оценки в чистом $\mathbb{N}$}
+
+Чтобы обойтись без вещественного анализа и спектральной теоремы, все оценки доказаны в $\mathbb{N}$ без усечённого вычитания. Из $2ab \le a^2 + b^2$ выводятся Коши--Шварц, субмультипликативность Фробениуса и для симметричной $A \in \mathbb{N}^{d\times d}$ ($d,p,k \ge 1$): $\mathbf{1}^\top A^{2pk}\mathbf{1} \le d\cdot (\mathrm{Tr}(A^{2p}))^k$. Отсюда получаются тороидальная верхняя и слоевая нижняя оценки для 3D (и аналогичные для 2D):
+\begin{equation}
+  \begin{aligned}
+    G(2pk, 2q\ell, c) &\le G(1, 2q\ell, c)\, G^{\mathrm{cyl}_1}(2p, 1, c)^k \\
+    &\quad \cdot G^{\mathrm{tor}_{12}}(2p, 2q, c)^{k\ell},
+  \end{aligned}
+  \label{eq:3d-ub}
+\end{equation}
+\begin{equation}
+  G(a, b, 2r+3)^q \le G(a, b, 2r+1)^q\, G(a, b, 2r+1+2q).
+  \label{eq:3d-lb}
+\end{equation}
+
+\subsection{Диагональные теоремы 2D и 3D}
+
+\textbf{Теорема 1 (2D-границы, \texttt{HardSquare/Bounds.lean}):} Если для нечётной открытой пары $(m, m+2)$ даны целочисленные сертификаты Коллатца--Виландта с $A^2 Q_{\mathrm{lo}} P_{\mathrm{up}} < B^2 P_{\mathrm{lo}} Q_{\mathrm{up}}$, то $\exists N_0\,\forall N \ge N_0:\; A^{N^2} \le B^{N^2} F(N, N)$. Для чётного цикла $2p$ при $Q T_{2p}^{\mathrm{per}} v \le P v$ и $B^{2p} P < A^{2p} Q$: $\exists N_0\,\forall N \ge N_0:\; B^{N^2} F(N, N) \le A^{N^2}$.
+
+\textbf{Теорема 2 (3D верхняя граница, \texttt{diagonal\_upper\_bound\_3d\_nat}):} Пусть $p, q \ge 1$, вектор $v \ge v_{\min} \ge 1$ на срезах тора $C_{2p}\square C_{2q}$ ($\sum v \le S_v$) удовлетворяет $Q T_{2p,2q}^{\mathrm{tor}} v \le P v$ и $P B^{4pq} < Q A^{4pq}$. Тогда $\exists N_0\,\forall N \ge N_0$:
+\begin{equation}
+  B^{N^3} \cdot G(N, N, N) \le A^{N^3}.
+  \label{eq:3d-ub-diag}
+\end{equation}
+
+Для нижней 3D-границы чисто периодическое отношение (\texttt{Torus 6$\times$6 / Torus 4$\times$8}) падает до $C_3(1) \ge 0{,}5067$, а чисто открытое двойное отношение нестрогое из-за лог-выпуклости знаменателя. Поэтому мы используем \emph{гибридный 3D-слой}: открытые нечётные полосы в числителе и периодический чётный цилиндр в знаменателе.
+
+\textbf{Теорема 3 (3D нижняя граница, \texttt{diagonal\_lower\_bound\_3d\_nat}):} Пусть $a_0=2r+1$, $a_1=2r+3$, $b_0=2s+1$, $b_1=2s+3$, $p \ge 1$, и даны три положительных сертификата Коллатца--Виландта: нижний $(P_{\mathrm{hi}}, Q_{\mathrm{hi}})$ на открытом слое $(a_1, b_1)$, верхний $(P_{\mathrm{lo}}, Q_{\mathrm{lo}})$ на $(a_1, b_0)$ и верхний $(P_{\mathrm{den}}, Q_{\mathrm{den}})$ на цилиндре $P_{a_0}\square C_{2p}$. Если
+\begin{equation}
+  A^{4p} Q_{\mathrm{hi}}^p P_{\mathrm{lo}}^p P_{\mathrm{den}} < B^{4p} P_{\mathrm{hi}}^p Q_{\mathrm{lo}}^p Q_{\mathrm{den}},
+  \label{eq:3d-lb-cond}
+\end{equation}
+то $\exists N_0\,\forall N \ge N_0:\; A^{N^3} \le B^{N^3} \cdot G(N, N, N)$.
+
+Выбор $q_2 := \lfloor(N - b_0 - 2p)/2\rfloor$ и $k_2 := \lceil (b_0+2q_2)/(2p)\rceil$ гарантирует $b_0+2q_2 \le 2pk_2 \le N$ при всех остатках $N \bmod 2p$, устраняя смену знака показателя (ошибка \textbf{E12}). Подчеркнём, что теоремы в Lean~4 доказывают именно конечные асимптотические неравенства (оценки на $\liminf/\limsup$), а существование самого предела опирается на классическую субаддитивность~\cite{friedland2005theory}.
+
+\subsection{Односайтовый битовый DP и Лемма Поднятия}
+
+Для тора $C_6\square C_6$ пространство срезов содержит $|S| = 2\,406\,862$ состояний, но группа симметрий $D_6 \times D_6 \times \mathbb{Z}_2$ сжимает вектор $v$ до $9\,702$ орбит (в $248{,}1\times$). Чтобы избежать ошибочного применения оценки к несимметричной фактор-матрице (ошибка \textbf{E14}), вектор поднимается на полное пространство состояний с весами $S_v = \sum |\mathcal{O}_i|\tilde{v}_i$, а умножение $Tv$ выполняется линейным односайтовым битовым DP (\texttt{runDP}) без хэш-таблиц. В \texttt{BitmaskDP.lean} в чистом ядре Lean~4 доказано (\texttt{checkUpperCertDP\_sound} / \texttt{checkLowerCertDP\_sound}), что успешный возврат \texttt{runDP} логически влечёт предпосылки Теорем~2 и~3 на полном пространстве состояний.
+
+\section{Результаты и верификация}
+
+\begin{table*}[!t]
+  \centering
+  \caption{Фаза~1 (2D): строгие двусторонние оценки константы жёстких квадратов $\kappa_2$}
+  \label{tab:res2d}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l||c|c|c|c|c}
+    \hline
+    \textbf{Метод / Источник} & \textbf{Нижняя граница} & \textbf{Верхняя граница} & \textbf{Ширина} & \textbf{Цифр (отс. / окр.)} & \textbf{Верификация} \\
+    \hline
+    Calkin--Wilf (1998)~\cite{calkin1998number} & $1{,}503047782$ & $1{,}5035148$ & $4{,}67\cdot 10^{-4}$ & 5 / 4 & Литература \\
+    \hline
+    \textbf{Lean 4 ($2p=16$, откр. $11/13$)} & $\mathbf{1{,}50304808247377}$ & $\mathbf{1{,}503048147378}$ & $\mathbf{6{,}49\cdot 10^{-8}}$ & \textbf{7 / 7} & \textbf{Pure Kernel Lean 4} \\
+    \hline
+    \textbf{Python \texttt{int} ($2p=22$)} & $\mathbf{1{,}50304808247524}$ & $\mathbf{1{,}503048082959}$ & $\mathbf{4{,}84\cdot 10^{-10}}$ & \textbf{10 / 9} & \textbf{Zero-float Python \texttt{int}} \\
+    \hline
+    Baxter (1999)~\cite{baxter1999planar} (CTM) & \multicolumn{2}{c|}{$1{,}50304808247533226432\ldots$} & --- & 43 (эвристика) & Нестрогая оценка \\
+    \hline
+  \end{tabular}}
+\end{table*}
+
+\begin{table*}[!t]
+  \centering
+  \caption{Фаза~2 (3D): строгие оценки ёмкости 3D $(0,1)$-RLL $C_3(1) = \log_2 \kappa_3$}
+  \label{tab:res3d}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{l||c|c|c|c|c}
+    \hline
+    \textbf{Источник / Пакет} & \textbf{Нижняя $C_3(1)$} & \textbf{Верхняя $C_3(1)$} & \textbf{Интервал $\kappa_3$} & \textbf{Ширина $\Delta C$} & \textbf{Верификация} \\
+    \hline
+    Nagy--Zeger (2000)~\cite{nagy2000capacity} & $0{,}522501741838$ & $0{,}526880847825$ & $[1{,}436443992,\; 1{,}440810747]$ & $4{,}3791\cdot 10^{-3}$ & Литература \\
+    \hline
+    Воспроизведение \texttt{Torus 4$\times$6} & --- & $0{,}526880847954$ & $\le 1{,}440810748$ & --- & Lean~4 T2 + C11 \\
+    \hline
+    Pure-Kernel 3D (\texttt{PureKernel3D}) & $0{,}515201$ ($>1/2$) & $0{,}591586$ & $[1{,}429193,\; 1{,}506903]$ & $7{,}64\cdot 10^{-2}$ & Pure Kernel Lean~4 \\
+    \hline
+    \textbf{Torus 6$\times$6 + Cyl 3$\times$10} & $\mathbf{197/377}$ ($\approx 0{,}522546$) & $\mathbf{932/1777}$ ($\approx 0{,}524479$) & $\mathbf{[1{,}436488798,\; 1{,}438414263]}$ & $\mathbf{1{,}933\cdot 10^{-3}}$ ($\mathbf{2{,}27\times}$) & \textbf{C11 \texttt{u128} + Lean T2} \\
+    \hline
+    \textbf{Torus 6$\times$6 + Cyl 3$\times$12} & $\mathbf{0{,}52263265}$ ($>\frac{1963}{3756}$) & $\mathbf{0{,}52447923}$ & $\mathbf{[1{,}436574338,\; 1{,}438414263]}$ & $\mathbf{1{,}847\cdot 10^{-3}}$ ($\mathbf{2{,}37\times}$) & \textbf{Zero-float C11 \texttt{u128}} \\
+    \hline
+    Liang (2025)~\cite{liang2025independent} (TN) & \multicolumn{2}{c|}{$0{,}522577 < C_3(1) < 0{,}522666$ (нестрогая)} & $[1{,}436519,\; 1{,}436608]$ & --- & Нестрогая экстраполяция \\
+    \hline
+  \end{tabular}}
+\end{table*}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.90\linewidth]{data/fig1_convergence.png}
+  \caption{2D-сходимость: (a)~сходимость строгих границ на $\kappa_2$ против Calkin--Wilf (1998); (b)~Парето-фронт <<точность vs число орбит>> --- открытая нижняя оценка $(11,13)$ (449 орбит, $-1{,}56\cdot 10^{-12}$) в $56\,000\times$ точнее периодической пары $(18,20)$ (664 орбиты).}
+  \label{fig:conv}
+\end{figure*}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.90\linewidth]{data/fig3_3d_record.png}
+  \caption{Строгие 3D-границы по $C_3(1)$: (a)~схождение тороидальных верхних и гибридных слоевых нижних границ относительно полосы Nagy--Zeger (2000) --- обе границы улучшены (в $2{,}27\times$ в пакете Lean~4 Tier~2 и в $2{,}37\times$ в C11~\texttt{u128}); (b)~симметрийное сжатие 3D-сертификатов (до $248{,}1\times$ на \texttt{Torus 6$\times$6}).}
+  \label{fig:3d}
+\end{figure*}
+
+\subsection{2D жёсткие квадраты и спектральное открытие}
+
+Итоговые 2D-оценки приведены в Таблице~\ref{tab:res2d} и на Рис.~\ref{fig:conv}. Разбор ошибки \textbf{E4} (отказ LLM от открытых нижних границ) показал, что в периодическом следе антисимметричные шахматные моды входят с весом~1, тогда как в открытой форме $\mathbf{1}^\top (T_n^{\mathrm{open}})^{2r}\mathbf{1}$ вектор $\mathbf{1}$ строго ортогонален всем антисимметричным модам (при чётных $n$ это ведущая мода $v_2$: $\langle v_2, \mathbf{1}\rangle^2/\|\mathbf{1}\|^2 \approx 5{,}65\cdot 10^{-33}$ для $n=10$; при нечётных $n=11, 13$ ортогональна $v_3$, а проекция симметричной $v_2$ на $\mathbf{1}$ подавлена до $\sim 3\text{--}4\cdot 10^{-3}$). Поэтому открытая пара $(11,13)$ с 449 орбитами оказалась в $56\,000\times$ точнее периодической пары $(18,20)$ с 664 орбитами (см. также спектр в \texttt{data/fig2\_compression\_spectrum.png}).
+
+\subsection{Улучшение строгих 3D-границ}
+
+Итоговые 3D-оценки приведены в Таблице~\ref{tab:res3d} и на Рис.~\ref{fig:3d}. Сначала была точно воспроизведена верхняя граница Nagy--Zeger на торе $C_4\square C_6$ ($18\,995$ состояний): $C_3(1) \le 0{,}526880847954$ (совпадение до 10 знаков). Затем переход к тору $C_6\square C_6$ ($2\,406\,862$ состояний) и гибридному слою (\texttt{Open 5$\times$5/5$\times$3 + Cyl 3$\times$10} и \texttt{Open 5$\times$7/5$\times$5 + Cyl 3$\times$12}) строго сузил интервал Nagy--Zeger с обеих сторон:
+\begin{itemize}
+  \item \textbf{Пакет Lean~4 Tier~2 + C11:} $197/377 \le C_3(1) \le 932/1777$ (рациональная ширина $1{,}9330\cdot 10^{-3}$; логарифмическая ширина по $\kappa_3 \in [1{,}436488798,\; 1{,}438414263]$ составляет $1{,}9325\cdot 10^{-3}$, в $2{,}27\times$ уже).
+  \item \textbf{Максимальный zero-float C11~\texttt{u128}:} $0{,}52263265 \le C_3(1) \le 0{,}52447923$ (ширина $1{,}8466\cdot 10^{-3}$, в $2{,}37\times$ уже).
+\end{itemize}
+
+\subsection{Двухуровневая верификация в Lean~4 и zero-float аудит}
+
+Кодовая база Lean~4.20.0 ($\approx 9\,467$ строк, только \texttt{Init}, ноль Mathlib, ноль \texttt{sorry}) честно разделена на два уровня доверия:
+\begin{enumerate}
+  \item \textbf{Tier~1 (Pure Kernel, ноль \texttt{native\_decide}):} вся 2D-формализация (\texttt{HardSquare/}), все общие 3D-теоремы (\texttt{Grid3D}, \texttt{Bounds3D}), корректность DP (\texttt{BitmaskDP}), точные значения OEIS~A292702 до $G(3,3,3) = 70\,633$ и учебная тестовая 3D-граница $0{,}5152 \le C_3(1) \le 0{,}5916$ (\texttt{PureKernel3D}; сама по себе её верхняя грань слабее тривиальной 2D-оценки $C_3(1) \le C_2(1) \approx 0{,}5879$, но файл подтверждает исполнимость 3D-цепочки в чистом ядре). Аксиомы: строго \texttt{[propext, Classical.choice, Quot.sound]}.
+  \item \textbf{Tier~2 (\texttt{native\_decide}, \texttt{Main3D.lean}):} 8 крупных проверок (включая $2{,}4\cdot 10^6$ состояний \texttt{Torus 6$\times$6}) вычисляются скомпилированным C-кодом \texttt{libhc3d.so} через \texttt{native\_decide}. Это обходит ядро Lean (аксиома \texttt{Lean.ofReduceBool}, доверие компилятору), поэтому уровень доверия к вычислению самих сертификатов эквивалентен нашему независимому zero-float верификатору на C11~\texttt{u128}.
+\end{enumerate}
+
+Оба независимых zero-float верификатора (\texttt{verify\_independent.py} для 2D и \texttt{verify\_3d\_independent.py} + \texttt{verify\_3d\_exact.c} на \texttt{unsigned \_\_int128} для 3D) проходят автоматический AST-аудит отсутствия \texttt{float}/\texttt{double}/\texttt{/} и отклоняют все 16 умышленно испорченных негативных контролей (\texttt{NC1--NC16}).
+
+\subsection{Протокол LLM-loop, роль человека и анализ ошибок LLM}
+
+Работа построена как честный эксперимент по курсу П.1.3 \emph{Vibemathing}: ручной работы человека по написанию доказательств и кода здесь немного. Основной объём рассуждений, формализации в Lean~4 ($\approx 9\,467$ строк), кода на C11/Python и графиков выполнен автономным 14-раундовым \textbf{LLM-loop} в формате \emph{LLM-arena} (текстовая модель-доказатель без инструментов + четыре независимых слепых критика со свежим контекстом; все логи сохранены в \texttt{log/raw/}, разбор --- в \texttt{log/annotated.md}).
+
+Роль человека в этом контуре ограничена по объёму, но глубока по постановке: выбор задачи, знание инженерных и математических практик, пререгистрация целей, архитектура контура верификации (LLM-loop + база Lean~4 + независимый zero-float аудит) и контроль границ доверия. В частности, мы явно опираемся на связку LLM-loop и ядра Lean~4 для теории, а переход от Lean к исполняемому коду на крупных 3D-сертификатах (\texttt{native\_decide} / \texttt{libhc3d.so}) валидируем независимым C11~\texttt{u128}-верификатором и 16 негативными контролями (\texttt{NC1--NC16}). В ходе LLM-loop задокументировано 16 реальных дефектов LLM (\texttt{E1--E16}, полный реестр в \texttt{errors.md}; ключевые сведены в Таблице~\ref{tab:errors}).
+
+\begin{table*}[!t]
+  \centering
+  \caption{Ключевые из 16 задокументированных дефектов LLM (полный реестр \texttt{E1--E16} в \texttt{errors.md})}
+  \label{tab:errors}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{c|c||l|l|l}
+    \hline
+    \textbf{ID} & \textbf{Раунд} & \textbf{Дефект LLM} & \textbf{Минимальный контрпример / опровержение} & \textbf{Исправление} \\
+    \hline
+    \textbf{E4} & 4 & Отвергла открытые 2D-LB & Откр. $(11,13)$ (449 орбит) в $56\,000\times$ точнее период. $(18,20)$ (664) & Гибридный маршрут \\
+    \hline
+    \textbf{E5} & 6 & Повторный предел $\lim_q\lim_n$ & $\lim_q\lim_n \ne \lim_N$; пропущены нечётные и некратные $N$ & Диагональ в \texttt{Nat} \\
+    \hline
+    \textbf{E11} & 11 & Галлюцинация 3D-размеров & $|S(C_6\square C_6)|=2\,406\,862$ (заявлено $1{,}4\cdot 10^6$); \texttt{Cyl 3$\times$8} не бьёт 2000~г. & \texttt{Cyl 3$\times$10} и \texttt{3$\times$12} \\
+    \hline
+    \textbf{E12} & 11 & Смена знака в 3D LB (\texttt{Nat}) & На $(3,3,8)$ при $N=9$: $768 > 729$; $sE_2 - E_{13} = \Theta(N^2) > 0$ & $q_2=\lfloor(N-b_0-2p)/2\rfloor$ \\
+    \hline
+    \textbf{E14} & 11 & \texttt{L8} к $\widetilde{T}$ без весов орбит & Контрпример на $P_2$ ($G=\mathbb{Z}_2$, $|\mathcal{O}|=1,2$): ложь $28 \le 25$ & Лемма Поднятия \\
+    \hline
+    E1--E3, E6--E10, & 2--11 & Пропуск работ, $k=0$, знаки, & $\mathrm{Tr}(I_2^0)=2>1$; $C_2$ мультиграф; $|\mathrm{Aut}(C_4\square C_2)|=48$; & Починено в Раундах \\
+    E13, E15--E16 & & $C_2$-коллизия, порядок DP & двудольный DP даёт $2^{36}$ состояний & 8, 13 и Lean~4 \\
+    \hline
+  \end{tabular}}
+\end{table*}
+
+\section{Заключение и ограничения}
+
+В работе объединены элементарная теория в $\mathbb{N}$, гибридная 3D-слоевая оценка, независимая zero-float проверка и формализация в Lean~4. В 2D впервые получена чисто ядерная верификация границ на $\kappa_2$, а в 3D строгие границы Nagy--Zeger~\cite{nagy2000capacity} улучшены с обеих сторон ($2{,}27\times$ в пакете Lean~4 Tier~2 и $2{,}37\times$ в C11~\texttt{u128}).
+
+\textbf{Ограничения:} (1)~замкнутые формулы и алгебраичность $\kappa_2, \kappa_3$ остаются открытыми; (2)~в Lean~4 не формализовано существование предела (доказываются асимптотические неравенства $\forall N \ge N_0$); (3)~крупные 3D-сертификаты проверяются через скомпилированный код (\texttt{native\_decide} и C11~\texttt{u128}), а не ядром Lean.
+
+\textbf{Воспроизводимость:} все исходники (\texttt{lean/}, \texttt{src/}, \texttt{certificates\_3d/}, \texttt{log/raw/}, \texttt{errors.md}, \texttt{claims.csv}, \texttt{qa\_defense.md}) прилагаются в архиве работы. Синтез и zero-float проверка всех 2D и 14 3D-сертификатов + \texttt{NC1--NC16} запускаются командой \texttt{python src/reproduce.py --no-lean}; при установленном Lean~4.20+ полная проверка вместе с Lean запускается без флага \texttt{--no-lean} (или с \texttt{--lean /path/to/lean}).
+
+\FloatBarrier
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
